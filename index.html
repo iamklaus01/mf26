@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f4f4f5">
+<title>Suivi de fonds</title>
+<style>
+  :root {
+    --encre: #18181b;
+    --gris: #71717a;
+    --gris-fonce: #52525b;
+    --fond: #f4f4f5;
+    --carte: #ffffff;
+    --bord: #e4e4e7;
+    --ligne: #f0f0f2;
+    --vert: #047857;
+    --rouge: #b42318;
+    --ardoise: #52606d;
+    --solde-fond: #e3f3eb;
+    --solde-texte: #064e3b;
+    --solde-doux: #3b6a55;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--fond);
+    color: var(--encre);
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .hidden { display: none !important; }
+
+  .ecran { max-width: 520px; margin: 0 auto; min-height: 100vh; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 18px; }
+  .ecran.centre { justify-content: center; }
+  .ecran.avec-bouton { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+
+  .carte { background: var(--carte); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+  h1 { margin: 0; font-size: 22px; font-weight: 700; }
+  .grand-titre { font-size: 26px; }
+
+  label { font-size: 14px; font-weight: 600; }
+  .champ { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  input, select {
+    width: 100%; min-width: 0; font: inherit; font-size: 16px; padding: 12px; border: 1.5px solid var(--bord); border-radius: 10px;
+    background: #fff; color: var(--encre); outline: none; -webkit-appearance: none; appearance: none;
+  }
+  select { background-image: linear-gradient(45deg, transparent 50%, var(--gris) 50%), linear-gradient(135deg, var(--gris) 50%, transparent 50%); background-position: calc(100% - 17px) 52%, calc(100% - 12px) 52%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 30px; }
+  input:focus, select:focus { border-color: var(--encre); }
+  .montant-champ { font-size: 24px; font-weight: 700; }
+  .aide { font-size: 13px; color: var(--gris); }
+  .deux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+  .btn { font: inherit; font-size: 16px; font-weight: 600; border: 0; border-radius: 14px; padding: 16px; cursor: pointer; background: var(--encre); color: #fff; width: 100%; text-align: center; }
+  .btn:disabled { opacity: .6; cursor: wait; }
+  .btn.contour { background: #fff; color: var(--encre); border: 1.5px solid #d4d4d8; font-size: 15px; padding: 13px; border-radius: 12px; }
+  .btn.suppr { background: #fff; color: var(--rouge); border: 1.5px solid #d4d4d8; }
+  .lien { font: inherit; font-size: 15px; font-weight: 600; background: none; border: 0; color: var(--encre); padding: 10px 0; cursor: pointer; }
+  .erreur { color: var(--rouge); font-size: 14px; min-height: 1em; }
+  .bas { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+  .boutons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+  .entete { display: flex; justify-content: space-between; align-items: center; }
+  .entete .nom { font-size: 16px; font-weight: 600; }
+
+  .solde { background: var(--solde-fond); border-radius: 18px; padding: 18px 20px; display: flex; flex-direction: column; gap: 4px; }
+  .solde .etiquette { font-size: 14px; font-weight: 500; color: var(--solde-doux); }
+  .solde .montant { font-size: 40px; font-weight: 700; letter-spacing: -1px; color: var(--solde-texte); line-height: 1.15; }
+  .solde .montant small { font-size: 18px; font-weight: 600; color: var(--solde-doux); letter-spacing: 0; }
+
+  .poches { background: var(--carte); border-radius: 16px; padding: 16px 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .poche { padding: 0 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .poche + .poche { border-left: 1px solid var(--bord); }
+  .poche .nom { font-size: 13px; color: var(--gris); }
+  .poche .val { font-size: 17px; font-weight: 700; word-break: break-word; }
+  .poche .val.negatif { color: var(--rouge); }
+
+  .alerte { background: #fff7e6; color: #8a5300; border-radius: 12px; padding: 12px 14px; font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .alerte .lien { color: #8a5300; padding: 0; white-space: nowrap; }
+
+  .barre-historique { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+  .barre-historique h2 { margin: 0; font-size: 17px; font-weight: 700; }
+  .barre-historique select { width: auto; font-size: 14px; padding: 8px 30px 8px 10px; }
+
+  .liste { background: var(--carte); border-radius: 16px; overflow: hidden; }
+  .mvt { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-top: 1px solid var(--ligne); }
+  .mvt:first-child { border-top: 0; }
+  .mvt.cliquable { cursor: pointer; }
+  .mvt.cliquable:active { background: #fafafa; }
+  .mvt .date { width: 40px; flex-shrink: 0; font-size: 13px; color: var(--gris); line-height: 1.3; }
+  .mvt .corps { flex: 1; min-width: 0; }
+  .mvt .titre { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mvt .detail { font-size: 13px; color: var(--gris); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; }
+  .mvt .somme { font-size: 15px; font-weight: 700; white-space: nowrap; }
+  .somme.entree { color: var(--vert); }
+  .somme.sortie { color: var(--rouge); }
+  .somme.transfert { color: var(--ardoise); }
+  .vide { text-align: center; color: var(--gris); padding: 30px 10px; font-size: 15px; }
+
+  .ajouter { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(24px + env(safe-area-inset-bottom)); width: calc(100% - 40px); max-width: 480px; }
+
+  .segments { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: var(--bord); padding: 4px; border-radius: 12px; }
+  .segments button { font: inherit; font-size: 15px; font-weight: 500; border: 0; border-radius: 9px; padding: 11px 0; background: transparent; color: var(--gris-fonce); cursor: pointer; }
+  .segments button.actif { background: #fff; color: var(--encre); font-weight: 600; }
+
+  .toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: var(--encre); color: #fff; padding: 11px 18px; border-radius: 12px; font-size: 15px; z-index: 20; }
+  .toast.ko { background: var(--rouge); }
+  .chargement { color: var(--gris); text-align: center; }
+</style>
+</head>
+<body>
+
+<!-- Chargement -->
+<div id="ecran-chargement" class="ecran centre"><div class="chargement">Chargement...</div></div>
+
+<!-- Connexion -->
+<div id="ecran-connexion" class="ecran centre hidden">
+  <form class="carte" id="form-connexion" autocomplete="off" style="padding: 32px 24px; gap: 20px; border-radius: 20px">
+    <h1 class="grand-titre titre-site">Suivi de fonds</h1>
+    <div class="champ">
+      <label for="mdp">Mot de passe</label>
+      <input type="password" id="mdp" autocomplete="current-password" required>
+    </div>
+    <button class="btn" type="submit" id="btn-connexion">Ouvrir</button>
+    <div class="erreur" id="err-connexion"></div>
+  </form>
+</div>
+
+<!-- Première configuration -->
+<form id="ecran-config" class="ecran hidden" autocomplete="off">
+  <h1 style="font-size: 24px; margin-top: 16px">Première configuration</h1>
+
+  <div class="carte">
+    <label for="cfg-mdp1">Mot de passe K</label>
+    <input type="password" id="cfg-mdp1" required>
+    <input type="password" id="cfg-mdp1b" placeholder="Confirmer" aria-label="Confirmer mot de passe K" required>
+  </div>
+
+  <div class="carte">
+    <label for="cfg-mdp2">Mot de passe L</label>
+    <input type="password" id="cfg-mdp2" required>
+    <input type="password" id="cfg-mdp2b" placeholder="Confirmer" aria-label="Confirmer le mot de passe L" required>
+    <div class="aide">12 caractères minimum.</div>
+  </div>
+
+  <div class="carte">
+    <label for="cfg-jeton">Clé GitHub</label>
+    <input type="password" id="cfg-jeton" placeholder="github_pat_..." required>
+    <div id="bloc-depot" class="hidden" style="display: flex; flex-direction: column; gap: 10px">
+      <label for="cfg-owner">Compte GitHub</label>
+      <input id="cfg-owner">
+      <label for="cfg-repo">Nom du dépôt</label>
+      <input id="cfg-repo">
+    </div>
+  </div>
+
+  <div class="bas">
+    <div class="erreur" id="err-config"></div>
+    <button class="btn" type="submit" id="btn-config">Créer</button>
+  </div>
+</form>
+
+<!-- Accueil -->
+<div id="ecran-app" class="ecran hidden">
+  <div class="entete">
+    <div class="nom titre-site">Suivi de fonds</div>
+    <button class="lien" id="btn-menu">Réglages</button>
+  </div>
+
+  <div class="solde">
+    <div class="etiquette">Solde total</div>
+    <div class="montant" id="total"></div>
+  </div>
+
+  <div class="poches">
+    <div class="poche"><div class="nom">Espèces</div><div class="val" id="p-especes"></div></div>
+    <div class="poche"><div class="nom">MoMo</div><div class="val" id="p-momo"></div></div>
+    <div class="poche"><div class="nom">Banque</div><div class="val" id="p-banque"></div></div>
+  </div>
+
+  <div class="alerte hidden" id="alerte-jeton">
+    <span>Clé GitHub absente sur cet appareil.</span>
+    <button class="lien" id="btn-alerte-jeton">Ajouter la clé</button>
+  </div>
+
+  <div class="barre-historique">
+    <h2>Historique</h2>
+    <select id="filtre" aria-label="Filtrer">
+      <option value="tout">Tout</option>
+      <option value="entree">Entrées</option>
+      <option value="sortie">Sorties</option>
+      <option value="transfert">Mouvements</option>
+    </select>
+  </div>
+
+  <div id="historique"></div>
+
+  <button class="btn ajouter hidden" id="btn-ajouter">Ajouter</button>
+</div>
+
+<!-- Ajouter / Modifier -->
+<form id="ecran-mvt" class="ecran hidden" autocomplete="off">
+  <div class="entete">
+    <h1 id="mvt-titre">Ajouter</h1>
+    <button type="button" class="lien" data-retour>Annuler</button>
+  </div>
+
+  <div class="segments" id="mvt-types">
+    <button type="button" data-t="entree" class="actif">Entrée</button>
+    <button type="button" data-t="sortie">Sortie</button>
+    <button type="button" data-t="transfert">Mouvement</button>
+  </div>
+
+  <div class="carte" style="gap: 16px">
+    <div class="champ">
+      <label for="mvt-montant">Montant (FCFA)</label>
+      <input id="mvt-montant" class="montant-champ" inputmode="numeric" placeholder="0" required>
+    </div>
+    <div class="deux">
+      <div class="champ">
+        <label for="mvt-date">Date</label>
+        <input type="date" id="mvt-date" required>
+      </div>
+      <div class="champ">
+        <label for="mvt-poche" id="lbl-poche">Reçu sur</label>
+        <select id="mvt-poche">
+          <option value="momo">MoMo</option>
+          <option value="especes">Espèces</option>
+          <option value="banque">Banque</option>
+        </select>
+      </div>
+    </div>
+    <div class="champ hidden" id="bloc-vers">
+      <label for="mvt-vers">Vers</label>
+      <select id="mvt-vers">
+        <option value="especes">Espèces</option>
+        <option value="momo">MoMo</option>
+        <option value="banque">Banque</option>
+      </select>
+    </div>
+    <div class="champ" id="bloc-tiers">
+      <label for="mvt-tiers" id="lbl-tiers">Envoyé par</label>
+      <input id="mvt-tiers" placeholder="Nom">
+    </div>
+    <div class="champ">
+      <label for="mvt-note">Note</label>
+      <input id="mvt-note" placeholder="Facultatif">
+    </div>
+  </div>
+
+  <div class="bas">
+    <div class="erreur" id="err-mvt"></div>
+    <div class="boutons" id="mvt-boutons">
+      <button type="button" class="btn suppr hidden" id="btn-suppr">Supprimer</button>
+      <button type="submit" class="btn" id="btn-enreg">Enregistrer</button>
+    </div>
+  </div>
+</form>
+
+<!-- Réglages -->
+<div id="ecran-reglages" class="ecran hidden">
+  <div class="entete">
+    <h1>Réglages</h1>
+    <button type="button" class="lien" data-retour>Fermer</button>
+  </div>
+
+  <div class="carte">
+    <label for="rg-jeton">Clé GitHub sur cet appareil</label>
+    <input type="password" id="rg-jeton" placeholder="github_pat_...">
+    <button class="btn contour" id="btn-jeton">Enregistrer la clé</button>
+  </div>
+
+  <div class="carte">
+    <label for="rg-qui">Changer un mot de passe</label>
+    <select id="rg-qui">
+      <option value="gestion">Le mien</option>
+      <option value="lecture">Celui de mon frère</option>
+    </select>
+    <input type="password" id="rg-mdp" placeholder="Nouveau mot de passe" aria-label="Nouveau mot de passe">
+    <input type="password" id="rg-mdpb" placeholder="Confirmer" aria-label="Confirmer le nouveau mot de passe">
+    <button class="btn contour" id="btn-mdp">Changer</button>
+  </div>
+
+  <div class="bas">
+    <div class="erreur" id="err-menu"></div>
+    <button class="btn" id="btn-verrouiller">Verrouiller</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ===== Réglages faciles à modifier ===== */
+const TITRE = "Suivi de fonds";
+const FICHIER = "donnees.json";
+const ITERATIONS = 400000;      // lenteur volontaire de chaque essai de mot de passe
+const VERROU_MINUTES = 5;       // verrouillage auto après X minutes en arrière-plan
+
+const POCHES = { especes: "Espèces", momo: "MoMo", banque: "Banque" };
+
+/* ===== Outils ===== */
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => document.querySelectorAll(s);
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+const nf = new Intl.NumberFormat("fr-FR");
+
+const fcfa = (n) => nf.format(n);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const b64 = (buf) => { const a = new Uint8Array(buf); let s = ""; for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); };
+const unb64 = (str) => Uint8Array.from(atob(str), (c) => c.charCodeAt(0));
+const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
+const aujourdhui = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+
+const ECRANS = ["ecran-chargement", "ecran-connexion", "ecran-config", "ecran-app", "ecran-mvt", "ecran-reglages"];
+function montrer(id) {
+  ECRANS.forEach((e) => $("#" + e).classList.toggle("hidden", e !== id));
+  window.scrollTo(0, 0);
+}
+function toast(msg, ko = false) {
+  const t = document.createElement("div");
+  t.className = "toast" + (ko ? " ko" : "");
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), ko ? 4500 : 2200);
+}
+
+/* ===== Chiffrement ===== */
+async function deriver(mdp, sel, iter) {
+  const base = await crypto.subtle.importKey("raw", enc.encode(mdp), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: sel, iterations: iter, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
+  );
+}
+async function chiffrer(cle, octets) {
+  const iv = rnd(12);
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, cle, octets);
+  return { iv: b64(iv), ct: b64(ct) };
+}
+async function dechiffrer(cle, obj) {
+  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(obj.iv) }, cle, unb64(obj.ct)));
+}
+const importerCle = (raw) => crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+
+async function fermerBoite(raw, mdp) {
+  const sel = rnd(16);
+  const k = await deriver(mdp, sel, ITERATIONS);
+  return { sel: b64(sel), iter: ITERATIONS, ...(await chiffrer(k, raw)) };
+}
+async function ouvrirBoite(boite, mdp) {
+  const k = await deriver(mdp, unb64(boite.sel), boite.iter);
+  return dechiffrer(k, boite);
+}
+
+/* ===== État ===== */
+const etat = { fichier: null, sha: null, raw: null, cle: null, role: null, data: null, filtre: "tout", edition: null, type: "entree" };
+
+/* ===== GitHub ===== */
+function depot() {
+  try { const c = JSON.parse(localStorage.getItem("depot") || "null"); if (c && c.owner && c.repo) return c; } catch (e) {}
+  const h = location.hostname;
+  if (h.endsWith(".github.io")) {
+    const seg = location.pathname.split("/").filter(Boolean)[0];
+    return { owner: h.replace(".github.io", ""), repo: seg && !seg.includes(".") ? seg : h };
+  }
+  return null;
+}
+const jeton = () => localStorage.getItem("jeton") || "";
+
+function api(methode, corps) {
+  const d = depot();
+  if (!d) throw new Error("Dépôt GitHub inconnu.");
+  return fetch(`https://api.github.com/repos/${d.owner}/${d.repo}/contents/${FICHIER}`, {
+    method: methode,
+    cache: "no-store",
+    headers: {
+      Authorization: `Bearer ${jeton()}`,
+      Accept: "application/vnd.github+json",
+      ...(corps ? { "Content-Type": "application/json" } : {}),
+    },
+    body: corps ? JSON.stringify(corps) : undefined,
+  });
+}
+function erreurApi(r) {
+  if (r.status === 401) return new Error("Clé GitHub invalide ou expirée.");
+  if (r.status === 403 || r.status === 404) return new Error("La clé GitHub n'a pas accès à ce dépôt.");
+  if (r.status === 409 || r.status === 422) return new Error("Les données ont changé depuis un autre appareil. Recharge la page.");
+  return new Error("Erreur GitHub (" + r.status + ").");
+}
+
+async function chargerFichier() {
+  // Avec la clé GitHub : lecture directe (toujours à jour)
+  if (jeton() && depot()) {
+    try {
+      const r = await api("GET");
+      if (r.status === 404) return null;
+      if (r.ok) {
+        const j = await r.json();
+        etat.sha = j.sha;
+        return JSON.parse(atob(j.content.replace(/\s/g, "")));
+      }
+    } catch (e) { /* on tente la lecture publique */ }
+  }
+  const r = await fetch(FICHIER + "?t=" + Date.now(), { cache: "no-store" });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error("Impossible de charger les données (" + r.status + ").");
+  return r.json();
+}
+
+async function envoyer(message) {
+  if (!jeton()) throw new Error("Ajoute ta clé GitHub dans Réglages.");
+  if (!etat.sha) {
+    const g = await api("GET");
+    if (g.ok) etat.sha = (await g.json()).sha;
+    else if (g.status !== 404) throw erreurApi(g);
+  }
+  const contenu = btoa(JSON.stringify(etat.fichier));
+  const r = await api("PUT", { message, content: contenu, ...(etat.sha ? { sha: etat.sha } : {}) });
+  if (!r.ok) throw erreurApi(r);
+  etat.sha = (await r.json()).content.sha;
+}
+
+async function sauverDonnees(message) {
+  etat.fichier.donnees = await chiffrer(etat.cle, enc.encode(JSON.stringify(etat.data)));
+  await envoyer(message);
+}
+
+/* ===== Démarrage ===== */
+async function demarrer() {
+  document.title = TITRE;
+  $$(".titre-site").forEach((e) => (e.textContent = TITRE));
+  try {
+    etat.fichier = await chargerFichier();
+  } catch (e) {
+    montrer("ecran-connexion");
+    $("#err-connexion").textContent = e.message;
+    return;
+  }
+  if (!etat.fichier) {
+    const d = depot();
+    if (d) { $("#cfg-owner").value = d.owner; $("#cfg-repo").value = d.repo; }
+    else $("#bloc-depot").classList.remove("hidden");
+    montrer("ecran-config");
+  } else {
+    montrer("ecran-connexion");
+    $("#mdp").focus();
+  }
+}
+
+/* ===== Connexion ===== */
+$("#form-connexion").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const btn = $("#btn-connexion");
+  btn.disabled = true; btn.textContent = "Vérification...";
+  $("#err-connexion").textContent = "";
+  const mdp = $("#mdp").value;
+  let ok = false;
+  for (const role of ["gestion", "lecture"]) {
+    const boite = etat.fichier.boites && etat.fichier.boites[role];
+    if (!boite) continue;
+    try {
+      const raw = await ouvrirBoite(boite, mdp);
+      etat.raw = raw;
+      etat.cle = await importerCle(raw);
+      etat.role = role;
+      etat.data = JSON.parse(dec.decode(await dechiffrer(etat.cle, etat.fichier.donnees)));
+      ok = true;
+      break;
+    } catch (e) { /* mauvais mot de passe pour cette boîte */ }
+  }
+  btn.disabled = false; btn.textContent = "Ouvrir";
+  if (!ok) { $("#err-connexion").textContent = "Mot de passe incorrect."; return; }
+  $("#mdp").value = "";
+  ouvrirApp();
+});
+
+/* ===== Première configuration ===== */
+$("#ecran-config").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const err = $("#err-config");
+  err.textContent = "";
+  const m1 = $("#cfg-mdp1").value, m1b = $("#cfg-mdp1b").value;
+  const m2 = $("#cfg-mdp2").value, m2b = $("#cfg-mdp2b").value;
+  if (m1 !== m1b || m2 !== m2b) return (err.textContent = "Les confirmations ne correspondent pas.");
+  if (m1.length < 12 || m2.length < 12) return (err.textContent = "12 caractères minimum par mot de passe.");
+  if (m1 === m2) return (err.textContent = "Les deux mots de passe doivent être différents.");
+  const owner = $("#cfg-owner").value.trim(), repo = $("#cfg-repo").value.trim();
+  if (!owner || !repo) return (err.textContent = "Indique le compte et le dépôt GitHub.");
+
+  localStorage.setItem("depot", JSON.stringify({ owner, repo }));
+  localStorage.setItem("jeton", $("#cfg-jeton").value.trim());
+
+  const btn = $("#btn-config");
+  btn.disabled = true; btn.textContent = "Création...";
+  try {
+    etat.raw = rnd(32);
+    etat.cle = await importerCle(etat.raw);
+    etat.role = "gestion";
+    etat.data = { mouvements: [] };
+    etat.fichier = {
+      version: 1,
+      boites: { gestion: await fermerBoite(etat.raw, m1), lecture: await fermerBoite(etat.raw, m2) },
+      donnees: null,
+    };
+    etat.sha = null;
+    await sauverDonnees("Création du fichier");
+    toast("Site prêt");
+    ouvrirApp();
+  } catch (e) {
+    err.textContent = e.message;
+  }
+  btn.disabled = false; btn.textContent = "Créer";
+});
+
+/* ===== Accueil ===== */
+function ouvrirApp() {
+  const gestion = etat.role === "gestion";
+  $("#btn-ajouter").classList.toggle("hidden", !gestion);
+  $("#ecran-app").classList.toggle("avec-bouton", gestion);
+  $("#alerte-jeton").classList.toggle("hidden", !gestion || !!jeton());
+  $("#btn-menu").textContent = gestion ? "Réglages" : "Verrouiller";
+  montrer("ecran-app");
+  afficher();
+}
+
+function calculer() {
+  const s = { especes: 0, momo: 0, banque: 0 };
+  for (const m of etat.data.mouvements) {
+    if (m.type === "entree") s[m.poche] += m.montant;
+    else if (m.type === "sortie") s[m.poche] -= m.montant;
+    else { s[m.poche] -= m.montant; s[m.vers] += m.montant; }
+  }
+  return { s, total: s.especes + s.momo + s.banque };
+}
+
+function afficher() {
+  const c = calculer();
+  $("#total").innerHTML = `${fcfa(c.total)} <small>FCFA</small>`;
+  for (const p of Object.keys(POCHES)) {
+    const el = $("#p-" + p);
+    el.textContent = fcfa(c.s[p]);
+    el.classList.toggle("negatif", c.s[p] < 0);
+  }
+
+  const liste = etat.data.mouvements
+    .filter((m) => etat.filtre === "tout" || m.type === etat.filtre)
+    .sort((a, b) => (b.date + b.cree).localeCompare(a.date + a.cree));
+
+  if (!liste.length) {
+    $("#historique").innerHTML = `<div class="liste"><div class="vide">Aucun mouvement pour l'instant.</div></div>`;
+    return;
+  }
+
+  const gestion = etat.role === "gestion";
+  let html = `<div class="liste">`;
+  for (const m of liste) {
+    const d = new Date(m.date + "T12:00:00");
+    const date = d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+    let titre, detail, somme;
+    if (m.type === "entree") {
+      titre = m.tiers || "Entrée";
+      detail = "Reçu sur " + POCHES[m.poche];
+      somme = "+ " + fcfa(m.montant);
+    } else if (m.type === "sortie") {
+      titre = m.tiers || "Sortie";
+      detail = "Envoyé depuis " + POCHES[m.poche];
+      somme = "− " + fcfa(m.montant);
+    } else {
+      titre = POCHES[m.poche] + " → " + POCHES[m.vers];
+      detail = "Mouvement";
+      somme = fcfa(m.montant);
+    }
+    if (m.note) detail += " · " + m.note;
+    html += `<div class="mvt${gestion ? " cliquable" : ""}" data-id="${esc(m.id)}">
+      <div class="date">${esc(date)}</div>
+      <div class="corps"><div class="titre">${esc(titre)}</div><div class="detail">${esc(detail)}</div></div>
+      <div class="somme ${m.type}">${somme}</div>
+    </div>`;
+  }
+  html += `</div>`;
+  $("#historique").innerHTML = html;
+}
+
+$("#filtre").addEventListener("change", (ev) => {
+  etat.filtre = ev.target.value;
+  afficher();
+});
+
+$("#historique").addEventListener("click", (ev) => {
+  if (etat.role !== "gestion") return;
+  const ligne = ev.target.closest(".mvt");
+  if (!ligne) return;
+  const m = etat.data.mouvements.find((x) => x.id === ligne.dataset.id);
+  if (m) ouvrirFormulaire(m);
+});
+
+/* ===== Ajouter / Modifier ===== */
+function choisirType(t) {
+  etat.type = t;
+  $$("#mvt-types button").forEach((b) => b.classList.toggle("actif", b.dataset.t === t));
+  $("#lbl-poche").textContent = t === "entree" ? "Reçu sur" : t === "sortie" ? "Envoyé depuis" : "De";
+  $("#bloc-vers").classList.toggle("hidden", t !== "transfert");
+  $("#bloc-tiers").classList.toggle("hidden", t === "transfert");
+  $("#lbl-tiers").textContent = t === "entree" ? "Envoyé par" : "Envoyé à";
+}
+$("#mvt-types").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button");
+  if (b) choisirType(b.dataset.t);
+});
+
+function ouvrirFormulaire(m) {
+  etat.edition = m || null;
+  $("#mvt-titre").textContent = m ? "Modifier" : "Ajouter";
+  choisirType(m ? m.type : "entree");
+  $("#mvt-date").value = m ? m.date : aujourdhui();
+  $("#mvt-montant").value = m ? fcfa(m.montant) : "";
+  $("#mvt-poche").value = m ? m.poche : "momo";
+  $("#mvt-vers").value = m && m.vers ? m.vers : "especes";
+  $("#mvt-tiers").value = m ? m.tiers || "" : "";
+  $("#mvt-note").value = m ? m.note || "" : "";
+  $("#btn-suppr").classList.toggle("hidden", !m);
+  $("#mvt-boutons").style.gridTemplateColumns = m ? "repeat(2, minmax(0, 1fr))" : "1fr";
+  $("#err-mvt").textContent = "";
+  montrer("ecran-mvt");
+}
+
+$("#btn-ajouter").addEventListener("click", () => ouvrirFormulaire(null));
+
+$("#mvt-montant").addEventListener("input", (ev) => {
+  const n = parseInt(ev.target.value.replace(/\D/g, ""), 10);
+  ev.target.value = isNaN(n) ? "" : fcfa(n);
+});
+
+async function appliquer(modif, btn, texte) {
+  const avant = JSON.stringify(etat.data);
+  btn.disabled = true; btn.textContent = "Envoi...";
+  $("#err-mvt").textContent = "";
+  try {
+    modif();
+    await sauverDonnees("Mise à jour");
+    montrer("ecran-app");
+    afficher();
+    toast("Enregistré");
+  } catch (e) {
+    etat.data = JSON.parse(avant);
+    $("#err-mvt").textContent = e.message;
+  }
+  btn.disabled = false; btn.textContent = texte;
+}
+
+$("#ecran-mvt").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const montant = parseInt($("#mvt-montant").value.replace(/\D/g, ""), 10);
+  if (!montant || montant <= 0) return ($("#err-mvt").textContent = "Montant invalide.");
+  const t = etat.type;
+  const mvt = {
+    id: etat.edition ? etat.edition.id : b64(rnd(9)).replace(/[+/=]/g, ""),
+    type: t,
+    date: $("#mvt-date").value || aujourdhui(),
+    montant,
+    poche: $("#mvt-poche").value,
+    cree: etat.edition ? etat.edition.cree : new Date().toISOString(),
+  };
+  if (t === "transfert") {
+    mvt.vers = $("#mvt-vers").value;
+    if (mvt.vers === mvt.poche) return ($("#err-mvt").textContent = "Choisis deux poches différentes.");
+  } else {
+    mvt.tiers = $("#mvt-tiers").value.trim();
+  }
+  const note = $("#mvt-note").value.trim();
+  if (note) mvt.note = note;
+
+  appliquer(() => {
+    const i = etat.data.mouvements.findIndex((x) => x.id === mvt.id);
+    if (i >= 0) etat.data.mouvements[i] = mvt; else etat.data.mouvements.push(mvt);
+  }, $("#btn-enreg"), "Enregistrer");
+});
+
+$("#btn-suppr").addEventListener("click", () => {
+  if (!etat.edition) return;
+  if (!confirm("Supprimer ce mouvement ?")) return;
+  const id = etat.edition.id;
+  appliquer(() => {
+    etat.data.mouvements = etat.data.mouvements.filter((x) => x.id !== id);
+  }, $("#btn-suppr"), "Supprimer");
+});
+
+/* ===== Réglages ===== */
+$("#btn-menu").addEventListener("click", () => {
+  if (etat.role !== "gestion") return verrouiller();
+  $("#rg-jeton").value = "";
+  $("#err-menu").textContent = "";
+  montrer("ecran-reglages");
+});
+$("#btn-alerte-jeton").addEventListener("click", () => $("#btn-menu").click());
+
+$("#btn-jeton").addEventListener("click", () => {
+  const j = $("#rg-jeton").value.trim();
+  if (!j) return ($("#err-menu").textContent = "Colle la clé GitHub.");
+  localStorage.setItem("jeton", j);
+  etat.sha = null;
+  $("#alerte-jeton").classList.add("hidden");
+  $("#rg-jeton").value = "";
+  toast("Clé enregistrée sur cet appareil");
+});
+
+$("#btn-mdp").addEventListener("click", async () => {
+  const err = $("#err-menu");
+  err.textContent = "";
+  const qui = $("#rg-qui").value, m = $("#rg-mdp").value, mb = $("#rg-mdpb").value;
+  if (m !== mb) return (err.textContent = "Les confirmations ne correspondent pas.");
+  if (m.length < 12) return (err.textContent = "12 caractères minimum.");
+  const btn = $("#btn-mdp");
+  const avant = etat.fichier.boites[qui];
+  btn.disabled = true; btn.textContent = "Envoi...";
+  try {
+    etat.fichier.boites[qui] = await fermerBoite(etat.raw, m);
+    await envoyer("Mise à jour");
+    $("#rg-mdp").value = ""; $("#rg-mdpb").value = "";
+    toast("Mot de passe changé");
+  } catch (e) {
+    etat.fichier.boites[qui] = avant;
+    err.textContent = e.message;
+  }
+  btn.disabled = false; btn.textContent = "Changer";
+});
+
+$("#btn-verrouiller").addEventListener("click", () => verrouiller());
+function verrouiller() { location.reload(); }
+
+$$("[data-retour]").forEach((b) => b.addEventListener("click", () => { montrer("ecran-app"); afficher(); }));
+
+/* Verrouillage auto */
+let cacheDepuis = null;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) cacheDepuis = Date.now();
+  else if (etat.cle && cacheDepuis && Date.now() - cacheDepuis > VERROU_MINUTES * 60000) verrouiller();
+});
+
+demarrer();
+</script>
+</body>
+</html>
